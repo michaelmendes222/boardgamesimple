@@ -1,0 +1,385 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Party Questions Board Game</title>
+<style>
+  :root{
+    --bg:#f5f7fb;
+    --card:#ffffff;
+    --border:#d7dbe6;
+    --tile-size:90px;
+    --board-gap:8px;
+  }
+  body{font-family:Inter, system-ui, Arial, sans-serif; background:var(--bg); margin:20px; color:#222;}
+  .container{max-width:1100px; margin:0 auto;}
+  header{text-align:center; margin-bottom:12px;}
+  h1{margin:6px 0; font-size:22px;}
+  .controls{display:flex; gap:12px; align-items:center; margin-bottom:12px; flex-wrap:wrap;}
+  .panel{background:var(--card); border:1px solid var(--border); padding:10px; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,0.04);}
+  .players{display:flex; gap:8px; align-items:center;}
+  .color-swatch{width:26px; height:26px; border-radius:6px; border:2px solid #fff; box-shadow:0 1px 2px rgba(0,0,0,0.08);}
+  .add-player{padding:6px 8px; border-radius:6px; background:#eef; border:none; cursor:pointer;}
+  #startBtn{background:#2b8cff; color:#fff; padding:6px 10px; border-radius:6px; border:none; cursor:pointer;}
+  .game-area{display:flex; gap:12px; align-items:flex-start;}
+  .board{display:grid; grid-template-columns:repeat(9, var(--tile-size)); grid-template-rows:repeat(3, var(--tile-size)); gap:var(--board-gap); padding:12px; background:linear-gradient(180deg,#fff,#fafcff); border-radius:12px; border:1px solid var(--border);}
+  .tile{width:var(--tile-size); height:var(--tile-size); background:#fff; border-radius:8px; display:flex; align-items:center; justify-content:center; text-align:center; padding:6px; box-sizing:border-box; border:1px solid var(--border); position:relative; cursor:pointer; user-select:none;}
+  .tile.small{font-size:12px; padding:4px;}
+  .tile .num{position:absolute; top:6px; left:6px; font-size:12px; color:#666;}
+  .tile .label{font-size:13px; font-weight:600;}
+  .tile.finish{background:linear-gradient(90deg,#f0f7ff,#e9fff5); border:2px solid #cfdcff;}
+  .tiles-legend{margin-top:8px; font-size:13px;}
+  .sidebar{width:320px;}
+  .dice{font-size:18px; padding:12px 16px; border-radius:10px; text-align:center;}
+  button.roll{background:#ffcf2f; border:none; padding:10px 16px; border-radius:8px; cursor:pointer; font-weight:700;}
+  .log{max-height:260px; overflow:auto; padding:8px; font-size:13px;}
+  .players-list{display:flex; flex-direction:column; gap:8px; margin-top:8px;}
+  .player-row{display:flex; gap:8px; align-items:center; justify-content:space-between;}
+  .token{width:20px; height:20px; border-radius:50%;}
+  .modal{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.45);}
+  .modal .card{background:#fff; padding:18px; border-radius:10px; width:80%; max-width:560px;}
+  .challenge{font-size:11px; color:#b64; font-weight:700;}
+  .small-muted{font-size:12px; color:#666;}
+  footer{margin-top:14px; text-align:center; font-size:13px;}
+  @media(max-width:900px){ .game-area{flex-direction:column;} .sidebar{width:100%} .board{transform:scale(0.9); transform-origin:left top;} }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Party Questions — Board Game (English)</h1>
+    <div class="small-muted">2–5 players • Choose a color • Roll the dice • Claim tiles by clicking them when you land</div>
+  </header>
+
+  <div class="controls">
+    <div class="panel">
+      <div style="font-weight:700; margin-bottom:6px;">Players</div>
+      <div class="players" id="playersArea">
+        <!-- player buttons -->
+      </div>
+      <div style="margin-top:8px;">
+        <select id="colorSelect">
+          <option value="blue">Blue</option>
+          <option value="red">Red</option>
+          <option value="yellow">Yellow</option>
+          <option value="green">Green</option>
+          <option value="orange">Orange</option>
+        </select>
+        <button id="addPlayerBtn" class="add-player">Add Player</button>
+        <button id="startBtn">Start Game</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="font-weight:700;">Instructions</div>
+      <div style="font-size:13px; margin-top:6px;">
+        <ul>
+          <li>Players add themselves and pick a color (blue, red, yellow, green, orange).</li>
+          <li>Click Start Game, then players take turns to roll the dice (1–6).</li>
+          <li>Move your token forward and click the tile you land on to claim it — the tile will take your color.</li>
+          <li>If multiple players share a tile, it will display split colors.</li>
+          <li>Finish tile is reached after the last numbered tile. First to reach Finish wins.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="game-area">
+    <div class="board panel" id="board" aria-label="Game board">
+      <!-- Grid of 27 tiles: start + 25 + finish => 27 -->
+    </div>
+
+    <aside class="sidebar panel">
+      <div class="dice">
+        <div style="font-weight:700;">Dice</div>
+        <div id="diceValue" style="font-size:28px; margin:8px 0;">-</div>
+        <button class="roll" id="rollBtn" disabled>Roll</button>
+        <div class="small-muted" style="margin-top:8px;">Current: <span id="currentPlayerName">—</span></div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <div style="font-weight:700;">Players</div>
+        <div class="players-list" id="playersList"></div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <div style="font-weight:700;">Log</div>
+        <div class="log" id="log"></div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="small-muted">Board created for classroom/fun play. Questions and challenges are in English.</footer>
+</div>
+
+<!-- modal -->
+<div class="modal" id="modal">
+  <div class="card">
+    <div id="modalTitle" style="font-weight:800; font-size:18px;"></div>
+    <div id="modalText" style="margin-top:8px; font-size:16px;"></div>
+    <div style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end;">
+      <button id="claimBtn" style="padding:8px 10px; border-radius:8px; border:none; background:#2b8cff; color:#fff;">Claim & Close</button>
+      <button id="closeBtn" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:#fff;">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Questions (25) — in English. Include 5 challenge tiles (marked "challenge")
+  const questions = [
+    {text: "Music: Name your favorite band and sing the chorus of one song for 10 seconds.", type:"normal"},
+    {text: "Movies: Which movie made you cry or laugh the most? Why?", type:"normal"},
+    {text: "Hobbies: What hobby would you like to try and why?", type:"normal"},
+    {text: "Sports: What's your favorite sport to watch or play?", type:"normal"},
+    {text: "Places: Name a cool spot in your city to relax and why.", type:"normal"},
+    {text: "Challenge: Sing a song with the word 'love' in it (10 seconds).", type:"challenge"},
+    {text: "Music: Which instrument would you like to learn?", type:"normal"},
+    {text: "Movies: Describe a film plot in 10 words and let others guess the title.", type:"normal"},
+    {text: "Hobbies: Show us your best party dance for 10 seconds.", type:"normal"},
+    {text: "Sports: Name three athletes you admire.", type:"normal"},
+    {text: "Challenge: Jump three times and say your favorite color each time.", type:"challenge"},
+    {text: "Places: Recommend a cafe or park for a weekend meetup.", type:"normal"},
+    {text: "Music: What was the last concert or gig you attended?", type:"normal"},
+    {text: "Movies: Which actor would play you in a movie about your life?", type:"normal"},
+    {text: "Hobbies: Spell your last name out loud, slowly.", type:"challenge"},
+    {text: "Sports: Describe your most memorable sporting moment.", type:"normal"},
+    {text: "Places: Name a hidden gem in your town most people don't know.", type:"normal"},
+    {text: "Music: Hum a tune and let others guess it.", type:"normal"},
+    {text: "Movies: What genre do you avoid and why?", type:"normal"},
+    {text: "Hobbies: Share a quick tip related to a hobby you have.", type:"normal"},
+    {text: "Challenge: Do five quick claps and say one thing you're grateful for.", type:"challenge"},
+    {text: "Sports: If you could try any extreme sport, what would it be?", type:"normal"},
+    {text: "Places: Which museum or gallery would you recommend?", type:"normal"},
+    {text: "Music: Name a song that always lifts your mood.", type:"normal"},
+    {text: "Movies: Pick a movie and give it a 1–10 rating and explain why.", type:"normal"}
+  ];
+
+  // Board building: start (index 0), tiles 1..25 (index 1..25), finish (index 26)
+  const boardEl = document.getElementById('board');
+  const totalTiles = 27; // including start and finish
+  const tileElems = [];
+  for(let i=0;i<totalTiles;i++){
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    if(i==0){ tile.classList.add('small'); tile.innerHTML = '<div class="num">Start</div><div class="label">START</div>'; tile.dataset.idx = 0; }
+    else if(i==26){ tile.classList.add('finish'); tile.innerHTML = '<div class="num">Finish</div><div class="label">FINISH</div>'; tile.dataset.idx = 26; }
+    else {
+      const q = questions[i-1];
+      tile.innerHTML = '<div class="num">'+(i)+'</div><div class="label">'+ (q.type==='challenge'? 'Challenge' : 'Card') +'</div>';
+      tile.dataset.idx = i;
+      tile.dataset.questionIndex = i-1;
+      if(q.type==='challenge') tile.style.boxShadow = 'inset 0 0 0 3px rgba(255,200,100,0.08)';
+    }
+    tile.addEventListener('click', ()=>onTileClick(parseInt(tile.dataset.idx)));
+    boardEl.appendChild(tile);
+    tileElems.push(tile);
+  }
+
+  // Colors
+  const COLORS = {blue:'#2b8cff', red:'#ff4d4d', yellow:'#ffcf2f', green:'#2dd36f', orange:'#ff8c42'};
+
+  // Game state
+  let players = []; // {id, name, color, pos}
+  let currentIndex = 0;
+  let started = false;
+  const playersArea = document.getElementById('playersArea');
+  const playersList = document.getElementById('playersList');
+  const logEl = document.getElementById('log');
+  const diceValueEl = document.getElementById('diceValue');
+  const rollBtn = document.getElementById('rollBtn');
+  const startBtn = document.getElementById('startBtn');
+  const addPlayerBtn = document.getElementById('addPlayerBtn');
+  const colorSelect = document.getElementById('colorSelect');
+  const currentPlayerName = document.getElementById('currentPlayerName');
+
+  function log(s){ const p = document.createElement('div'); p.textContent = s; logEl.prepend(p); }
+
+  addPlayerBtn.addEventListener('click', ()=>{
+    const color = colorSelect.value;
+    if(players.find(p=>p.color===color)){ alert('Color already taken. Choose another.'); return; }
+    if(players.length>=5){ alert('Max 5 players'); return; }
+    const id = players.length+1;
+    const name = prompt('Enter player name (or leave blank for default):', 'Player '+id) || 'Player '+id;
+    const player = {id, name, color, pos:0};
+    players.push(player);
+    renderPlayers();
+  });
+
+  function renderPlayers(){
+    playersArea.innerHTML='';
+    playersList.innerHTML='';
+    players.forEach(p=>{
+      const sw = document.createElement('div');
+      sw.className='color-swatch';
+      sw.style.background=COLORS[p.color];
+      playersArea.appendChild(sw);
+
+      const row = document.createElement('div');
+      row.className='player-row';
+      row.innerHTML = '<div style="display:flex; gap:8px; align-items:center;"><div class="token" style="background:'+COLORS[p.color]+'"></div><div>'+p.name+'</div></div><div class="small-muted">pos: '+p.pos+'</div>';
+      playersList.appendChild(row);
+    });
+  }
+
+  startBtn.addEventListener('click', ()=>{
+    if(players.length<2){ alert('Add at least 2 players to start.'); return; }
+    started=true;
+    currentIndex = 0;
+    rollBtn.disabled=false;
+    startBtn.disabled=true;
+    colorSelect.disabled=true;
+    addPlayerBtn.disabled=true;
+    announceTurn();
+    log('Game started with '+players.length+' players.');
+  });
+
+  function announceTurn(){
+    const p = players[currentIndex];
+    currentPlayerName.textContent = p.name + ' ('+p.color+')';
+    log("It's "+p.name+"'s turn.");
+  }
+
+  rollBtn.addEventListener('click', ()=>{
+    if(!started) return;
+    const p = players[currentIndex];
+    const val = Math.floor(Math.random()*6)+1;
+    diceValueEl.textContent = val;
+    log(p.name+' rolled a '+val);
+    // move
+    p.pos += val;
+    if(p.pos > 26) p.pos = 26;
+    renderPlayers();
+    highlightPlayerPositions();
+    // after moving, require player to click the tile to claim and view question
+    log(p.name+' moved to tile '+p.pos+'. Click the tile to answer/claim.');
+    // advance turn only after claiming; but to avoid blocking, we allow clicking claim to call nextTurn()
+  });
+
+  function nextTurn(){
+    // check win
+    const winner = players.find(pl => pl.pos===26);
+    if(winner){
+      alert(winner.name+' has reached FINISH and wins! Congratulations!');
+      log(winner.name+' won the game!');
+      rollBtn.disabled=true;
+      return;
+    }
+    currentIndex = (currentIndex+1)%players.length;
+    announceTurn();
+  }
+
+  function highlightPlayerPositions(){
+    // Optionally show tokens on tiles
+    // Clear any token layers
+    tileElems.forEach(t=> {
+      t.querySelectorAll('.token-dot')?.forEach(n=>n.remove());
+    });
+    players.forEach(p=>{
+      const tile = tileElems[p.pos];
+      if(tile){
+        const dot = document.createElement('div');
+        dot.className='token-dot';
+        dot.style.width='16px'; dot.style.height='16px'; dot.style.borderRadius='50%';
+        dot.style.position='absolute'; dot.style.bottom='6px'; dot.style.right=(6 + (p.id*18))+'px';
+        dot.style.background = COLORS[p.color];
+        dot.style.border='2px solid #fff';
+        tile.appendChild(dot);
+      }
+    });
+  }
+
+  // Tile click: claim and show question if applicable
+  const modal = document.getElementById('modal');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalText = document.getElementById('modalText');
+  const claimBtn = document.getElementById('claimBtn');
+  const closeBtn = document.getElementById('closeBtn');
+  let activeTileIndex = null;
+
+  function onTileClick(idx){
+    if(!started){ alert('Start the game first.'); return; }
+    const p = players[currentIndex];
+    // Only allow clicking the tile when the current player is on that tile
+    if(p.pos !== idx){
+      if(idx===0 || idx===26){ alert('This tile cannot be claimed.'); return; }
+      alert('You can only claim the tile you landed on (tile '+p.pos+').');
+      return;
+    }
+    // show question
+    activeTileIndex = idx;
+    if(idx>0 && idx<26){
+      const q = questions[idx-1];
+      modalTitle.textContent = 'Tile '+idx + (q.type==='challenge' ? ' — Challenge' : ' — Question');
+      modalText.innerHTML = q.text + (q.type==='challenge' ? '<div class="challenge" style="margin-top:8px;">This is a small physical / fun challenge.</div>' : '');
+      modal.style.display='flex';
+    } else {
+      // start or finish
+      alert('This tile cannot be claimed.');
+    }
+  }
+
+  claimBtn.addEventListener('click', ()=>{
+    if(activeTileIndex==null) return;
+    const p = players[currentIndex];
+    // mark tile with this player's color, considering multiple players
+    markTileWithPlayer(activeTileIndex, p);
+    modal.style.display='none';
+    activeTileIndex = null;
+    // after claim, proceed to next turn
+    nextTurn();
+  });
+
+  closeBtn.addEventListener('click', ()=>{ modal.style.display='none'; });
+
+  // Mark tile function: check which players are currently on that tile (could be multiple), and paint split colors
+  function markTileWithPlayer(idx, claimingPlayer){
+    const tile = tileElems[idx];
+    // find players on that tile
+    const present = players.filter(pl=>pl.pos===idx);
+    // if no players present, at least include claiming player
+    const colorsPresent = [...new Set(present.map(pp=>pp.color).concat([claimingPlayer.color]))];
+    // build gradient segments
+    if(colorsPresent.length===1){
+      tile.style.background = colorsPresent.map(c => COLORS[c])[0];
+      tile.style.color = '#fff';
+    } else {
+      // split evenly in linear gradient
+      const seg = 100 / colorsPresent.length;
+      let stops = [];
+      for(let i=0;i<colorsPresent.length;i++){
+        const col = COLORS[colorsPresent[i]];
+        const start = i*seg;
+        const end = (i+1)*seg;
+        stops.push(`${col} ${start}% ${end}%`);
+      }
+      tile.style.background = `linear-gradient(90deg, ${stops.join(',')})`;
+      tile.style.color = '#fff';
+    }
+    log(claimingPlayer.name+' claimed tile '+idx+' with color '+claimingPlayer.color);
+  }
+
+  // Initialize empty board visual
+  renderPlayers();
+  highlightPlayerPositions();
+
+  // Simple AI: allow clicking on player token to set current player (for turn order testing)
+  document.addEventListener('keydown', (e)=>{
+    if(e.key==='n'){ nextTurn(); }
+  });
+
+  // Helper: allow removing players by double click on swatch
+  playersArea.addEventListener('dblclick', ()=>{
+    if(started) return;
+    if(!players.length) return;
+    players.pop();
+    renderPlayers();
+  });
+
+  // Accessibility: close modal on ESC
+  document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') modal.style.display='none'; });
+
+</script>
+</body>
+</html>
